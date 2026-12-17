@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -18,13 +19,13 @@ The header is 41 bytes.
 
 9 bytes - "BoundaryS"
 4 bytes - always 00 00 01 00
-4 bytes - length of image (FFD8 to FFD9, inclusive)
+4 bytes - payload length, possibly including padding or a JPEG fragment
 4 bytes - ?
-4 bytes - frame number
+4 bytes - record sequence number
 4 bytes - frame number again?
 4 bytes - always 01 00 01 00
-4 bytes - always 00 05 00 00
-4 bytes - always d0 02 00 00
+4 bytes - width (e.g. 00 05 00 00)
+4 bytes - height (e.g. d0 02 00 00)
 
 All 4-byte values are sent in little-endian byte order.
 This bothers me because NETWORK BYTE ORDER IS BIG ENDIAN.
@@ -46,11 +47,14 @@ This bothers me because NETWORK BYTE ORDER IS BIG ENDIAN.
         // first, remove the characters accepted while writing the jpeg
         // but while we were really in end (yay nondeterminism)
         fsm->n++;
-        for (int i=0; i<8; i++)
-            fsm->image.pop_back();
+        if (fsm->image.size() <= 8) {
+            fprintf(stderr, "empty payload\n");
+            return;
+        }
+        fsm->image.resize(fsm->image.size() - 8);
         fprintf(stderr, "%08zx ", fsm->image_size);
-        fprintf(stderr, "%08lx ", fsm->image.size());
-        fprintf(stderr, "%8d ", fsm->frame_number);
+        fprintf(stderr, "%08zx ", fsm->image.size());
+        fprintf(stderr, "%8u ", (unsigned)fsm->frame_number);
         fprintf(stderr, "%8d ", fsm->n);
 
         // undo the borescope's intentional image corruption as described at
@@ -151,7 +155,6 @@ int main(int argc, char **argv)
     for (;;) {
         int c = getchar();
         if (c == EOF) {
-            printf("got eof\n");
             break;
         }
         boundary_execute(&fsm, (char)c);

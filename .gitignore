@@ -1,3 +1,5 @@
 borescope_stream
 borescope_stream.cpp
 *.o
+
+__pycache__/
